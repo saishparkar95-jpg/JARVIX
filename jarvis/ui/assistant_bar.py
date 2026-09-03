@@ -165,19 +165,40 @@ class GoogleAssistantBar(QWidget):
     def _connect_worker(self):
         """Connects voice worker events to live UI updates."""
         self.voice_worker.state_changed.connect(self.on_state_changed)
+        self.voice_worker.mic_status_changed.connect(self.on_mic_status_changed)
         self.voice_worker.user_spoke.connect(self.on_user_spoke)
         self.voice_worker.jarvis_replied.connect(self.on_jarvis_replied)
+
+    @Slot(str)
+    def on_mic_status_changed(self, status: str):
+        if "Paused" in status:
+            self.subtext_label.setText("○ Microphone Paused")
+        elif "Disabled" in status:
+            self.subtext_label.setText("○ Wake Word Disabled")
 
     @Slot(str, str)
     def on_state_changed(self, state: str, details: str):
         self.dots.set_state(state)
-        if state == config.STATE_LISTENING:
+        if state == config.STATE_ACTIVATED:
+            self.show()
+            self.status_label.setText("JARVIS Activated")
+            self.subtext_label.setText("Yes?")
+        elif state in [config.STATE_LISTENING_CMD, config.STATE_LISTENING]:
             self.show()
             self.status_label.setText("Listening...")
-            self.subtext_label.setText("Speak your command in Hindi or English")
+            self.subtext_label.setText("Speak your command in English or Hindi")
         elif state == config.STATE_THINKING:
+            self.show()
             self.status_label.setText("Thinking...")
-        elif state == config.STATE_IDLE:
+        elif state == config.STATE_PLANNING:
+            self.status_label.setText("Planning Task...")
+        elif state == config.STATE_SECURITY_CHECK:
+            self.status_label.setText("Security Check...")
+        elif state == config.STATE_EXECUTING:
+            self.status_label.setText("Executing...")
+        elif state == config.STATE_SPEAKING:
+            self.status_label.setText("Responding...")
+        elif state in [config.STATE_WAKE_LISTENING, config.STATE_IDLE]:
             self.subtext_label.setText(f"Say \"{config.WAKE_WORDS[0].title()}\" anytime")
 
     @Slot(str)

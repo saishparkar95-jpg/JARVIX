@@ -1,11 +1,27 @@
-"""
-main.py
-Universal entry point for JARVIS AI Assistant.
-Launches the Futuristic Desktop GUI by default, or Terminal CLI mode when requested.
-"""
-
+import os
 import sys
 import argparse
+from pathlib import Path
+
+# Self-healing Windows DLL path resolution for Anaconda and Virtual Environments
+if sys.platform == "win32":
+    dll_candidates = [
+        str(Path(__file__).resolve().parent),
+        str(Path(sys.executable).resolve().parent),
+        r"C:\Users\DELL\anaconda3",
+        r"C:\Users\DELL\anaconda3\Library\bin",
+        r"C:\Users\DELL\anaconda3\DLLs",
+        r"C:\Users\DELL\anaconda3\Scripts",
+    ]
+    for d in dll_candidates:
+        if os.path.exists(d):
+            try:
+                os.add_dll_directory(d)
+            except Exception:
+                pass
+            if d not in os.environ.get("PATH", ""):
+                os.environ["PATH"] = d + ";" + os.environ.get("PATH", "")
+
 import config
 
 

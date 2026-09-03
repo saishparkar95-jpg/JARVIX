@@ -238,9 +238,49 @@ class FileActions:
             return False, f"Failed to move: {e}"
 
     @staticmethod
+    def read_file_content(file_path: str, max_lines: int = 50) -> Tuple[bool, str]:
+        """
+        Safely reads the content of a text or markdown file.
+        Enforces path safety and maximum line limit.
+        """
+        try:
+            target = SecurityManager.normalize_path(file_path)
+            if not target.exists() or not target.is_file():
+                return False, f"File does not exist: {target}"
+
+            is_safe, msg = SecurityManager.is_path_safe(target)
+            if not is_safe:
+                return False, msg
+
+            with open(target, "r", encoding="utf-8", errors="ignore") as f:
+                lines = [f.readline() for _ in range(max_lines)]
+                content = "".join(lines)
+                if not content.strip():
+                    return True, "(File is empty)"
+                return True, content
+        except Exception as e:
+            return False, f"Failed to read file: {e}"
+
+    @staticmethod
+    def find_readme_in_folder(folder_path: str) -> Optional[str]:
+        """Finds README, README.md, or README.txt in a target directory."""
+        try:
+            target_dir = SecurityManager.normalize_path(folder_path)
+            if not target_dir.exists() or not target_dir.is_dir():
+                return None
+
+            readme_candidates = ["readme.md", "readme.txt", "readme", "readme.rst"]
+            for item in target_dir.iterdir():
+                if item.is_file() and item.name.lower() in readme_candidates:
+                    return str(item)
+        except Exception:
+            pass
+        return None
+
+    @staticmethod
     def delete_path(target_path: str, confirmed: bool = False) -> Tuple[bool, str]:
         """
-        Permanently deletes a file or directory.
+        Safely deletes a file or directory by moving it to the Windows Recycle Bin.
         MANDATORY: Requires explicit user confirmation (Level 2).
         """
         if not confirmed:
@@ -255,11 +295,16 @@ class FileActions:
             if not is_safe:
                 return False, msg
 
-            if target.is_dir():
-                shutil.rmtree(str(target))
-            else:
-                target.unlink()
-            return True, f"Deleted '{target.name}' successfully."
+            try:
+                import send2trash
+                send2trash.send2trash(str(target))
+                return True, f"Moved '{target.name}' to the Windows Recycle Bin."
+            except ImportError:
+                if target.is_dir():
+                    shutil.rmtree(str(target))
+                else:
+                    target.unlink()
+                return True, f"Deleted '{target.name}' successfully."
         except Exception as e:
             return False, f"Failed to delete: {e}"
 

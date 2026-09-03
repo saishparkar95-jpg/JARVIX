@@ -177,27 +177,56 @@ class MainWindow(QMainWindow):
         main_layout.setSpacing(14)
 
         # ----------------------------------------------------
+        # ----------------------------------------------------
         # TOP HEADER
         # ----------------------------------------------------
         header_layout = QHBoxLayout()
         self.title_label = QLabel(f"J A R V I S", self)
         self.title_label.setObjectName("titleLabel")
 
-        self.state_badge = QLabel("STANDBY", self)
+        self.screen_badge = QLabel("📸 SCREEN INSPECTING", self)
+        self.screen_badge.setStyleSheet("""
+            background-color: rgba(255, 170, 0, 0.2);
+            color: #ffaa00;
+            border: 1px solid #ffaa00;
+            border-radius: 12px;
+            padding: 4px 12px;
+            font-size: 11px;
+            font-weight: bold;
+        """)
+        self.screen_badge.setVisible(False)
+
+        self.mic_badge = QLabel("MICROPHONE: ● Wake-word monitoring", self)
+        self.mic_badge.setStyleSheet("""
+            background-color: rgba(0, 255, 136, 0.12);
+            color: #00ff88;
+            border: 1px solid rgba(0, 255, 136, 0.4);
+            border-radius: 12px;
+            padding: 4px 12px;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        """)
+
+        self.state_badge = QLabel("WAKE_LISTENING", self)
         self.state_badge.setObjectName("stateBadge")
 
         header_layout.addWidget(self.title_label)
         header_layout.addStretch()
+        header_layout.addWidget(self.screen_badge)
+        header_layout.addSpacing(6)
+        header_layout.addWidget(self.mic_badge)
+        header_layout.addSpacing(10)
         header_layout.addWidget(self.state_badge)
         main_layout.addLayout(header_layout)
 
         # ----------------------------------------------------
-        # MIDDLE WORKSPACE (Left: AI Core, Right: Conversation)
+        # MIDDLE WORKSPACE (Left: AI Core & Task Agent, Right: Conversation)
         # ----------------------------------------------------
         middle_layout = QHBoxLayout()
         middle_layout.setSpacing(14)
 
-        # LEFT: Holographic AI Core & Primary Status
+        # LEFT: Holographic AI Core, Primary Status & Task Progress
         core_panel = QFrame(self)
         core_panel.setObjectName("glassPanel")
         core_layout = QVBoxLayout(core_panel)
@@ -209,13 +238,43 @@ class MainWindow(QMainWindow):
 
         self.status_prompt = QLabel('"How can I help you, Sir?"', self)
         self.status_prompt.setAlignment(Qt.AlignCenter)
-        self.status_prompt.setStyleSheet("font-size: 15px; font-weight: bold; color: #f8fafc; margin-top: 10px;")
+        self.status_prompt.setStyleSheet("font-size: 15px; font-weight: bold; color: #f8fafc; margin-top: 6px;")
         core_layout.addWidget(self.status_prompt)
 
         self.sub_status = QLabel(f"Say \"{config.WAKE_WORDS[0].title()}\" or click 🎤", self)
         self.sub_status.setAlignment(Qt.AlignCenter)
         self.sub_status.setStyleSheet("font-size: 12px; color: #94a3b8;")
         core_layout.addWidget(self.sub_status)
+
+        # Multi-Step Task Progress Card
+        self.task_card = QFrame(core_panel)
+        self.task_card.setObjectName("telemetryCard")
+        task_card_layout = QVBoxLayout(self.task_card)
+        task_card_layout.setContentsMargins(10, 8, 10, 8)
+        task_card_layout.setSpacing(4)
+
+        self.task_title_lbl = QLabel("⚡ AGENT TASK: Standby", self.task_card)
+        self.task_title_lbl.setStyleSheet("font-size: 11px; font-weight: bold; color: #00f0ff; letter-spacing: 0.5px;")
+        task_card_layout.addWidget(self.task_title_lbl)
+
+        self.task_steps_container = QWidget(self.task_card)
+        self.task_steps_layout = QVBoxLayout(self.task_steps_container)
+        self.task_steps_layout.setContentsMargins(0, 2, 0, 2)
+        self.task_steps_layout.setSpacing(3)
+        
+        # Initial placeholder step
+        self.task_placeholder_lbl = QLabel("● Ready for single or multi-step commands", self.task_steps_container)
+        self.task_placeholder_lbl.setStyleSheet("font-size: 11px; color: #64748b;")
+        self.task_steps_layout.addWidget(self.task_placeholder_lbl)
+        task_card_layout.addWidget(self.task_steps_container)
+
+        self.task_prog_bar = QProgressBar(self.task_card)
+        self.task_prog_bar.setRange(0, 100)
+        self.task_prog_bar.setValue(0)
+        self.task_prog_bar.setTextVisible(False)
+        task_card_layout.addWidget(self.task_prog_bar)
+
+        core_layout.addWidget(self.task_card)
 
         middle_layout.addWidget(core_panel, stretch=5)
 
@@ -289,6 +348,9 @@ class MainWindow(QMainWindow):
         self.stop_button.setObjectName("stopButton")
         self.stop_button.clicked.connect(self.trigger_emergency_stop)
 
+        self.perm_button = QPushButton("🛡️ Security", self)
+        self.perm_button.clicked.connect(self._show_permissions_dialog)
+
         self.mem_button = QPushButton("🧠 Memory", self)
         self.mem_button.clicked.connect(self._show_memory_dialog)
 
@@ -298,6 +360,7 @@ class MainWindow(QMainWindow):
         controls_layout.addWidget(self.mic_button)
         controls_layout.addWidget(self.stop_button)
         controls_layout.addStretch()
+        controls_layout.addWidget(self.perm_button)
         controls_layout.addWidget(self.mem_button)
         controls_layout.addWidget(self.settings_button)
 
@@ -350,6 +413,9 @@ class MainWindow(QMainWindow):
         # 1. Voice Worker
         self.voice_worker = VoiceWorker(self)
         self.voice_worker.state_changed.connect(self.on_state_changed)
+        self.voice_worker.mic_status_changed.connect(self.on_mic_status_changed)
+        self.voice_worker.task_step_updated.connect(self.update_task_progress)
+        self.voice_worker.screen_inspecting_changed.connect(self.on_screen_inspecting_changed)
         self.voice_worker.user_spoke.connect(self.add_user_message)
         self.voice_worker.jarvis_replied.connect(self.add_jarvis_message)
         self.voice_worker.start()
@@ -359,20 +425,108 @@ class MainWindow(QMainWindow):
         self.monitor_worker.metrics_updated.connect(self.update_telemetry)
         self.monitor_worker.start()
 
+    @Slot(str, list, int)
+    def update_task_progress(self, task_name: str, steps: list, progress_pct: int):
+        """Updates the real-time Multi-Step Task Checklist card."""
+        self.task_title_lbl.setText(f"⚡ AGENT TASK: {task_name}")
+        self.task_prog_bar.setValue(max(0, min(100, progress_pct)))
+
+        # Clear existing step items
+        while self.task_steps_layout.count():
+            item = self.task_steps_layout.takeAt(0)
+            widget = item.widget()
+            if widget:
+                widget.deleteLater()
+
+        # Rebuild step checklist
+        if not steps:
+            lbl = QLabel("● Ready for instructions", self.task_steps_container)
+            lbl.setStyleSheet("font-size: 11px; color: #64748b;")
+            self.task_steps_layout.addWidget(lbl)
+            return
+
+        for step in steps:
+            status = step.get("status", "pending")
+            text = step.get("text", "")
+            if status == "done":
+                icon = "✓"
+                color = "#00ff88"
+            elif status == "running":
+                icon = "⏳"
+                color = "#00f0ff"
+            elif status == "failed":
+                icon = "✕"
+                color = "#ff4444"
+            else:
+                icon = "○"
+                color = "#64748b"
+
+            step_lbl = QLabel(f"<font color='{color}'><b>{icon}</b></font> {text}", self.task_steps_container)
+            step_lbl.setStyleSheet("font-size: 11px; color: #cbd5e1;")
+            self.task_steps_layout.addWidget(step_lbl)
+
+    @Slot(bool)
+    def on_screen_inspecting_changed(self, is_inspecting: bool):
+        """Shows/hides privacy screen inspection indicator."""
+        self.screen_badge.setVisible(is_inspecting)
+
+    @Slot(str)
+    def on_mic_status_changed(self, status: str):
+        """Updates the microphone privacy badge dynamically."""
+        self.mic_badge.setText(f"MICROPHONE: ● {status}" if "●" not in status and "○" not in status else f"MICROPHONE: {status}")
+        if "Paused" in status:
+            self.mic_badge.setStyleSheet("""
+                background-color: rgba(255, 68, 68, 0.15);
+                color: #ff4444;
+                border: 1px solid rgba(255, 68, 68, 0.4);
+                border-radius: 12px;
+                padding: 4px 12px;
+                font-size: 11px;
+                font-weight: 600;
+            """)
+        elif "Listening" in status:
+            self.mic_badge.setStyleSheet("""
+                background-color: rgba(0, 240, 255, 0.2);
+                color: #00f0ff;
+                border: 1px solid #00f0ff;
+                border-radius: 12px;
+                padding: 4px 12px;
+                font-size: 11px;
+                font-weight: 600;
+            """)
+        else:
+            self.mic_badge.setStyleSheet("""
+                background-color: rgba(0, 255, 136, 0.12);
+                color: #00ff88;
+                border: 1px solid rgba(0, 255, 136, 0.4);
+                border-radius: 12px;
+                padding: 4px 12px;
+                font-size: 11px;
+                font-weight: 600;
+            """)
+
     @Slot(str, str)
     def on_state_changed(self, state: str, details: str):
-        """Refreshes UI state badges and animated core."""
+        """Refreshes UI state badges and animated core for 10-state lifecycle."""
         self.core_widget.set_state(state)
         self.state_badge.setText(state.upper())
         self.sub_status.setText(details if details else f"Say \"{config.WAKE_WORDS[0].title()}\"")
 
-        if state == config.STATE_LISTENING:
+        if state in [config.STATE_LISTENING_CMD, config.STATE_LISTENING]:
             self.status_prompt.setText('"Listening to your voice..."')
+        elif state == config.STATE_ACTIVATED:
+            self.status_prompt.setText('"JARVIS Activated"')
         elif state == config.STATE_THINKING:
             self.status_prompt.setText('"Processing command..."')
+        elif state == config.STATE_PLANNING:
+            self.status_prompt.setText('"Planning multi-step action..."')
+        elif state == config.STATE_SECURITY_CHECK:
+            self.status_prompt.setText('"Verifying security policy..."')
+        elif state == config.STATE_EXECUTING:
+            self.status_prompt.setText('"Executing action..."')
         elif state == config.STATE_SPEAKING:
             self.status_prompt.setText('"Responding..."')
-        elif state == config.STATE_IDLE:
+        elif state in [config.STATE_WAKE_LISTENING, config.STATE_IDLE]:
             self.status_prompt.setText('"How can I help you, Sir?"')
 
     @Slot(str)
@@ -462,12 +616,49 @@ class MainWindow(QMainWindow):
             self.voice_worker.trigger_manual_listen()
 
     def trigger_emergency_stop(self):
-        """Cancels ongoing actions immediately."""
+        """Cancels ongoing actions immediately (Voice / ESC key)."""
         if hasattr(self, "voice_worker"):
-            self.voice_worker.tts.speak(f"Emergency stop activated, {config.USER_NAME}.")
-            self.voice_worker.pause_listening()
-            self.voice_worker.resume_listening()
-            self.on_state_changed(config.STATE_IDLE, "Emergency Stop Triggered")
+            self.voice_worker.trigger_emergency_stop()
+
+    def _show_permissions_dialog(self):
+        """Displays Security Manager permissions & security tier policy."""
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f"{config.ASSISTANT_NAME} Security & Permissions Policy")
+        dialog.resize(520, 420)
+        dialog.setStyleSheet(DARK_STYLESHEET)
+
+        layout = QVBoxLayout(dialog)
+        text_edit = QTextEdit(dialog)
+        text_edit.setReadOnly(True)
+
+        content = (
+            "=== JARVIS 3-TIER SECURITY ARCHITECTURE ===\n\n"
+            "🟢 LEVEL 1 — SAFE (Automatic Execution):\n"
+            "  • App Launching (Chrome, VS Code, Notepad, Spotify)\n"
+            "  • System Controls (Volume, Brightness, Battery, CPU/RAM)\n"
+            "  • Web Search & Wikipedia Querying\n"
+            "  • Notes & Reminders Management\n"
+            "  • Safe Directory File Searching\n\n"
+            "🟡 LEVEL 2 — REQUIRES USER CONFIRMATION:\n"
+            "  • File Deletion & Overwriting in User Folders\n"
+            "  • System Restart / Shutdown / Sleep\n"
+            "  • Software Installation / Executable Downloads\n\n"
+            "🔴 LEVEL 3 — STRICTLY FORBIDDEN & BLOCKED:\n"
+            "  • Modifying Windows System Files (C:\\Windows, System32)\n"
+            "  • Antivirus / Firewall Disabling Commands\n"
+            "  • Raw Registry Injection & Privilege Elevation\n"
+            "  • Password / Token / Private Key Scraping\n\n"
+            "🔒 PRIVACY GUARANTEE:\n"
+            "  • Wake-word monitoring is processed 100% locally.\n"
+            "  • Zero continuous audio recording or streaming to cloud."
+        )
+        text_edit.setPlainText(content)
+        layout.addWidget(text_edit)
+
+        close_btn = QPushButton("Close", dialog)
+        close_btn.clicked.connect(dialog.accept)
+        layout.addWidget(close_btn)
+        dialog.exec()
 
     def _show_memory_dialog(self):
         """Displays SQLite memory viewer."""
@@ -495,29 +686,84 @@ class MainWindow(QMainWindow):
         dialog.exec()
 
     def _show_settings_dialog(self):
-        """Displays Settings dialog."""
+        """Displays Settings dialog with Wake-Word sensitivity and Privacy controls."""
         dialog = QDialog(self)
-        dialog.setWindowTitle(f"{config.ASSISTANT_NAME} Settings")
-        dialog.resize(450, 320)
+        dialog.setWindowTitle(f"{config.ASSISTANT_NAME} Settings & Sensitivity")
+        dialog.resize(480, 420)
         dialog.setStyleSheet(DARK_STYLESHEET)
         
         layout = QVBoxLayout(dialog)
         info_label = QLabel(
-            f"<b>{config.ASSISTANT_NAME} Desktop v1.2</b><br><br>"
-            f"<b>Wake Word:</b> {config.WAKE_WORDS[0].title()}<br>"
+            f"<b>{config.ASSISTANT_NAME} Smart Voice Assistant v2.0</b><br><br>"
+            f"<b>Primary Wake Word:</b> \"{config.WAKE_WORDS[0].title()}\" (also \"Hey JARVIS\")<br>"
             f"<b>User Name:</b> {config.USER_NAME}<br>"
-            f"<b>AI Provider:</b> {config.AI_PROVIDER.upper()}<br>"
-            f"<b>Voice Speed:</b> {config.VOICE_RATE} WPM<br>"
-            f"<b>Security Mode:</b> {'STRICT (Safe Mode ON)' if config.SAFE_MODE else 'STANDARD'}<br>"
-            f"<b>Protected Paths:</b> C:\\Windows, C:\\System32, C:\\Program Files"
+            f"<b>AI Model:</b> {config.AI_MODEL.upper()} via {config.AI_PROVIDER.upper()}<br>"
+            f"<b>Activation Timeout:</b> {config.WAKE_ACTIVATION_TIMEOUT}s<br>"
+            f"<b>Conversational Follow-Up:</b> {config.CONVERSATION_FOLLOWUP_TIMEOUT}s<br>"
+            f"<b>Security Mode:</b> {'STRICT (Safe Mode ON)' if config.SAFE_MODE else 'STANDARD'}"
         )
         info_label.setTextFormat(Qt.RichText)
         layout.addWidget(info_label)
+
+        # Sensitivity options
+        sens_box = QFrame(dialog)
+        sens_box.setObjectName("telemetryCard")
+        sens_layout = QVBoxLayout(sens_box)
+        sens_title = QLabel("WAKE WORD SENSITIVITY:", sens_box)
+        sens_title.setStyleSheet("font-size: 11px; font-weight: bold; color: #00f0ff;")
+        sens_layout.addWidget(sens_title)
+
+        sens_btn_layout = QHBoxLayout()
+        for level in ["low", "normal", "high"]:
+            btn = QPushButton(f"{level.title()}{' (Active)' if config.WAKE_WORD_SENSITIVITY == level else ''}", sens_box)
+            btn.clicked.connect(lambda _, l=level, d=dialog: self._change_sensitivity(l, d))
+            sens_btn_layout.addWidget(btn)
+        sens_layout.addLayout(sens_btn_layout)
+        layout.addWidget(sens_box)
+
+        # Privacy Actions
+        priv_layout = QHBoxLayout()
+        mic_toggle_btn = QPushButton("⏸️ Pause Microphone" if not self.voice_worker.stt.is_microphone_paused() else "▶️ Resume Microphone", dialog)
+        mic_toggle_btn.clicked.connect(lambda: self._toggle_mic_privacy(mic_toggle_btn))
         
-        close_btn = QPushButton("Close", dialog)
+        wake_toggle_btn = QPushButton("🛡️ Disable Wake Word" if config.WAKE_WORD_ENABLED else "⚡ Enable Wake Word", dialog)
+        wake_toggle_btn.clicked.connect(lambda: self._toggle_wake_enabled(wake_toggle_btn))
+
+        priv_layout.addWidget(mic_toggle_btn)
+        priv_layout.addWidget(wake_toggle_btn)
+        layout.addLayout(priv_layout)
+
+        close_btn = QPushButton("Done", dialog)
         close_btn.clicked.connect(dialog.accept)
         layout.addWidget(close_btn)
         dialog.exec()
+
+    def _change_sensitivity(self, level: str, dialog: QDialog):
+        """Applies new wake word sensitivity."""
+        if hasattr(self, "voice_worker"):
+            self.voice_worker.wake_detector.set_sensitivity(level)
+            self.on_state_changed(config.STATE_WAKE_LISTENING, f"Sensitivity changed to {level.upper()}")
+        dialog.accept()
+
+    def _toggle_mic_privacy(self, button: QPushButton):
+        """Toggles hardware microphone pause."""
+        if hasattr(self, "voice_worker"):
+            if self.voice_worker.stt.is_microphone_paused():
+                self.voice_worker.resume_listening()
+                button.setText("⏸️ Pause Microphone")
+            else:
+                self.voice_worker.pause_listening()
+                button.setText("▶️ Resume Microphone")
+
+    def _toggle_wake_enabled(self, button: QPushButton):
+        """Toggles wake word listening."""
+        if hasattr(self, "voice_worker"):
+            if config.WAKE_WORD_ENABLED:
+                self.voice_worker.disable_wake_word()
+                button.setText("⚡ Enable Wake Word")
+            else:
+                self.voice_worker.enable_wake_word()
+                button.setText("🛡️ Disable Wake Word")
 
     def show_and_activate(self):
         """Restores window from tray and brings to foreground."""
@@ -531,7 +777,7 @@ class MainWindow(QMainWindow):
             self.hide()
             self.tray.showMessage(
                 config.ASSISTANT_NAME,
-                "JARVIS is running in the background. Say \"Hey Jarvis\" or click the tray icon.",
+                "JARVIS is running in the background. Say \"JARVIS\" or click the tray icon.",
                 QSystemTrayIcon.Information,
                 2000
             )

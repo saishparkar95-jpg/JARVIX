@@ -6,14 +6,17 @@ Loads environment variables from .env and defines runtime constants.
 
 import os
 from pathlib import Path
-from dotenv import load_dotenv
 
 # Base Paths
 BASE_DIR = Path(__file__).resolve().parent
 ENV_PATH = BASE_DIR / ".env"
 
-# Load .env file
-load_dotenv(dotenv_path=ENV_PATH)
+# Load .env file safely
+try:
+    from dotenv import load_dotenv
+    load_dotenv(dotenv_path=ENV_PATH)
+except ImportError:
+    pass
 
 # Assistant Identity
 ASSISTANT_NAME = os.getenv("ASSISTANT_NAME", "JARVIS")
@@ -40,17 +43,39 @@ LANG_HINGLISH = "hinglish"
 DEFAULT_LANGUAGE = os.getenv("JARVIS_LANGUAGE", LANG_EN).lower()
 
 # Wake Word & Voice Pipeline Settings
-WAKE_WORDS = ["hey jarvis", "jarvis", "oye jarvis", "ok jarvis", "namaste jarvis"]
+WAKE_WORD_PRIMARY = "jarvis"
+WAKE_WORDS = ["jarvis", "hey jarvis", "oye jarvis", "ok jarvis", "namaste jarvis"]
+WAKE_WORD_SENSITIVITY = os.getenv("JARVIS_WAKE_SENSITIVITY", "normal").lower()  # "low", "normal", "high"
 ACTIVATION_CHIME = os.getenv("ACTIVATION_CHIME", "true").lower() == "true"
-LISTEN_TIMEOUT_SECONDS = int(os.getenv("LISTEN_TIMEOUT_SECONDS", "8"))
+LISTEN_TIMEOUT_SECONDS = int(os.getenv("LISTEN_TIMEOUT_SECONDS", "9"))
+WAKE_ACTIVATION_TIMEOUT = int(os.getenv("WAKE_ACTIVATION_TIMEOUT", "9"))  # 8-10s timeout after saying "JARVIS"
+CONVERSATION_FOLLOWUP_TIMEOUT = int(os.getenv("CONVERSATION_FOLLOWUP_TIMEOUT", "7"))  # Multi-turn window
 
-# Assistant State Constants
-STATE_IDLE = "IDLE"
-STATE_LISTENING = "LISTENING"
-STATE_THINKING = "THINKING"
-STATE_EXECUTING = "EXECUTING"
-STATE_SPEAKING = "SPEAKING"
+# Assistant 10-State Architecture
+STATE_SLEEPING = "SLEEPING"                    # STATE 1: SLEEPING / BACKGROUND
+STATE_WAKE_LISTENING = "WAKE_LISTENING"        # STATE 2: WAKE-WORD LISTENING
+STATE_ACTIVATED = "ACTIVATED"                  # STATE 3: ACTIVATED
+STATE_LISTENING_CMD = "LISTENING_CMD"          # STATE 4: LISTENING TO COMMAND
+STATE_THINKING = "THINKING"                    # STATE 5: THINKING
+STATE_PLANNING = "PLANNING"                    # STATE 6: PLANNING
+STATE_SECURITY_CHECK = "SECURITY_CHECK"        # STATE 7: SECURITY CHECK
+STATE_EXECUTING = "EXECUTING"                  # STATE 8: EXECUTING
+STATE_SPEAKING = "SPEAKING"                    # STATE 9: SPEAKING
+STATE_RETURNING = "RETURNING"                  # STATE 10: RETURN TO WAKE-WORD LISTENING
+
+# Legacy / Alias State Constants for Backwards Compatibility
+STATE_IDLE = STATE_WAKE_LISTENING
+STATE_LISTENING = STATE_LISTENING_CMD
 STATE_ERROR = "ERROR"
+
+# Microphone & Privacy Control States
+MIC_STATE_MONITORING = "Wake-word monitoring"  # ● Wake-word monitoring
+MIC_STATE_LISTENING = "Listening"              # ● Listening
+MIC_STATE_PAUSED = "Paused"                    # ○ Paused
+MIC_STATE_DISABLED = "Wake Word Disabled"      # ○ Wake Word Disabled
+
+MICROPHONE_PAUSED = False
+WAKE_WORD_ENABLED = True
 
 # Allowed Safe Directories for File/Folder Operations
 ALLOWED_BASE_DIRS = [

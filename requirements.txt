@@ -12,6 +12,7 @@ aiohttp>=3.9.0
 pyautogui>=0.9.54
 Pillow>=10.0.0
 psutil>=5.9.0
+send2trash>=1.8.0
 
 # Desktop GUI Framework
 PySide6>=6.6.0

@@ -137,23 +137,50 @@ class ComputerActions:
             return False, [f"Error searching files: {e}"]
 
     @staticmethod
-    def create_file(file_name: str, content: str = "", target_dir: Path = None) -> Tuple[bool, str]:
-        """
-        Safely creates a new text file in allowed directory.
-        """
-        clean_name = "".join(c for c in file_name if c.isalnum() or c in (" ", "_", "-", ".")).strip()
-        if not clean_name:
-            return False, "Invalid file name."
-
-        target_dir = target_dir or Path.home() / "Desktop"
-        file_path = target_dir / clean_name
-
-        is_safe, msg = SafetyGuard.is_path_safe(file_path)
-        if not is_safe:
-            return False, msg
-
+    def mouse_move(x: int, y: int) -> Tuple[bool, str]:
+        """Moves mouse pointer safely to screen coordinates (x, y)."""
         try:
-            file_path.write_text(content, encoding="utf-8")
-            return True, f"File '{clean_name}' created successfully at {target_dir}."
+            screen_w, screen_h = pyautogui.size()
+            target_x = max(0, min(screen_w - 1, x))
+            target_y = max(0, min(screen_h - 1, y))
+            pyautogui.moveTo(target_x, target_y, duration=0.2)
+            return True, f"Mouse moved to ({target_x}, {target_y})."
         except Exception as e:
-            return False, f"Error creating file: {e}"
+            return False, f"Failed to move mouse: {e}"
+
+    @staticmethod
+    def mouse_click(button: str = "left", clicks: int = 1) -> Tuple[bool, str]:
+        """Performs a controlled mouse click."""
+        try:
+            btn = button.lower() if button in ["left", "right", "middle"] else "left"
+            pyautogui.click(button=btn, clicks=clicks)
+            return True, f"Mouse {btn}-clicked {clicks} time(s)."
+        except Exception as e:
+            return False, f"Failed to click mouse: {e}"
+
+    @staticmethod
+    def keyboard_type(text: str) -> Tuple[bool, str]:
+        """Types safe text into the currently active foreground application."""
+        if not text:
+            return False, "No text provided to type."
+        try:
+            pyautogui.write(text, interval=0.03)
+            return True, f"Typed {len(text)} characters."
+        except Exception as e:
+            return False, f"Failed to type text: {e}"
+
+    @staticmethod
+    def keyboard_press(key_or_combo: str) -> Tuple[bool, str]:
+        """Presses a single key or key combination safely."""
+        if not key_or_combo:
+            return False, "Key was not specified."
+        try:
+            combo = key_or_combo.lower().strip()
+            if "+" in combo:
+                keys = [k.strip() for k in combo.split("+")]
+                pyautogui.hotkey(*keys)
+            else:
+                pyautogui.press(combo)
+            return True, f"Pressed '{key_or_combo}'."
+        except Exception as e:
+            return False, f"Failed to press key: {e}"

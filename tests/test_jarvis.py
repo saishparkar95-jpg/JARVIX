@@ -39,7 +39,11 @@ class TestJarvisCore(unittest.TestCase):
         self.router = IntentRouter(self.memory, self.brain, self.tts)
 
     def test_wake_word_detection(self):
-        """Test exact and prefix wake-word detection."""
+        """Test exact and prefix wake-word detection for 'JARVIS' and 'Hey JARVIS'."""
+        has_wake, remaining = self.wake_detector.check_wake_word("jarvis")
+        self.assertTrue(has_wake)
+        self.assertIsNone(remaining)
+
         has_wake, remaining = self.wake_detector.check_wake_word("hey jarvis")
         self.assertTrue(has_wake)
         self.assertIsNone(remaining)
@@ -120,6 +124,19 @@ class TestJarvisCore(unittest.TestCase):
         planner = TaskPlanner(self.memory, self.tts)
         is_multi = planner.is_multi_step_request("Find my Python project and open it in VS Code")
         self.assertTrue(is_multi)
+
+        is_create = planner.is_multi_step_request("create a folder called College Project on my Desktop and create a README file inside it")
+        self.assertTrue(is_create)
+
+    def test_safe_file_reading_and_readme_lookup(self):
+        """Test safe file content reader and README detection."""
+        from jarvis.actions.file_actions import FileActions
+        readme = FileActions.find_readme_in_folder(str(config.BASE_DIR))
+        self.assertIsNotNone(readme)
+
+        success, content = FileActions.read_file_content(readme, max_lines=10)
+        self.assertTrue(success)
+        self.assertTrue(len(content) > 0)
 
     def test_security_manager_3_tiers(self):
         """Test 3-tier permission validator."""

@@ -33,3 +33,6 @@ output/
 # VS Code / IDE
 .vscode/
 .idea/
+
+# Binary DLLs
+*.dll

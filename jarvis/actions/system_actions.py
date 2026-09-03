@@ -72,6 +72,22 @@ class SystemActions:
             return False, f"Failed to capture screenshot: {e}"
 
     @staticmethod
+    def inspect_screen() -> Tuple[bool, str]:
+        """
+        On-demand screen inspection for user assistance.
+        Captures active window information and screen dimensions safely.
+        """
+        try:
+            from jarvis.actions.window_actions import WindowActions
+            open_wins = WindowActions.get_open_windows()
+            screen_w, screen_h = pyautogui.size()
+            win_titles = [w["title"] for w in open_wins[:4] if w.get("title")]
+            summary = f"Screen resolution is {screen_w}x{screen_h}. Active windows detected: {', '.join(win_titles)}." if win_titles else f"Screen resolution is {screen_w}x{screen_h}."
+            return True, summary
+        except Exception as e:
+            return False, f"Screen inspection failed: {e}"
+
+    @staticmethod
     def create_folder(folder_name: str, target_dir: Path = None, tts_engine=None) -> Tuple[bool, str]:
         """
         Safely creates a new directory in the workspace or desktop.

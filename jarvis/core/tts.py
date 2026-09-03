@@ -120,17 +120,24 @@ class TTSEngine:
         return f"Voice changed to {gender}."
 
     def _speak_neural(self, text: str) -> bool:
-        """Synthesizes and plays soft, natural English Neural voice (en-US-AriaNeural / en-US-GuyNeural)."""
+        """Synthesizes and plays soft, natural Neural voice tailored to English, Hindi, or Hinglish."""
         if not HAS_EDGE_TTS or not text or not text.strip():
             return False
 
         target_gender = config.VOICE_GENDER.lower()
-        # en-US-AriaNeural is an ultra soft, natural, and expressive English female neural voice
-        neural_voice = (
-            "en-US-AriaNeural"
-            if target_gender == "female"
-            else "en-US-GuyNeural"
+        lower = text.lower()
+        
+        # Detect language context for ideal neural voice selection
+        is_hindi = any(c in text for c in "अआइईउऊऋएऐओऔकखगघचछजझटठडढणतथदधनपफबभमयरलवशषसह") or any(
+            w in lower for w in ["kholo", "dhundo", "hai", "karo", "batayiye", "shukriya", "alvida", "chahiye", "ho gaya"]
         )
+
+        if is_hindi:
+            neural_voice = "hi-IN-SwaraNeural" if target_gender == "female" else "hi-IN-MadhurNeural"
+        elif config.LANGUAGE_PREFERENCE == "hinglish" or any(w in lower for w in ["sir", "ji", "aap", "mera"]):
+            neural_voice = "en-IN-NeerjaNeural" if target_gender == "female" else "en-IN-PrabhatNeural"
+        else:
+            neural_voice = "en-US-AriaNeural" if target_gender == "female" else "en-US-GuyNeural"
 
         temp_audio = os.path.join(tempfile.gettempdir(), f"jarvis_voice_{os.getpid()}_{threading.get_ident()}.mp3")
         try:
