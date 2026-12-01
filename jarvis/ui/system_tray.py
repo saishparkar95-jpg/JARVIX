@@ -49,7 +49,8 @@ class JarvisSystemTray(QSystemTrayIcon):
 
     def _create_menu(self):
         """Builds system tray context menu."""
-        menu = QMenu()
+        self.menu = QMenu(self.main_window)
+        menu = self.menu
         menu.setStyleSheet("""
             QMenu {
                 background-color: #0d1117;

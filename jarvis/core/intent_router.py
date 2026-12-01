@@ -11,6 +11,7 @@ import pyperclip
 from typing import Tuple, Dict, Any, Optional
 import config
 from jarvis.core.security_manager import SecurityManager, PermissionLevel
+from jarvis.core.permission_manager import PermissionManager, PERMISSION_FILES, PERMISSION_DESKTOP
 from jarvis.actions.safety import SafetyGuard
 from jarvis.actions.system_actions import SystemActions
 from jarvis.actions.app_actions import AppActions
@@ -31,6 +32,8 @@ class IntentRouter:
     def __init__(self, memory_manager, ai_brain, tts_engine):
         self.memory = memory_manager
         self.brain = ai_brain
+        if hasattr(self.brain, "bind_memory"):
+            self.brain.bind_memory(self.memory)
         self.tts = tts_engine
         self.language = LanguageManager(self.memory)
         self.context = ContextTracker()
@@ -38,7 +41,7 @@ class IntentRouter:
         self.planner = TaskPlanner(self.memory, self.tts)
         self.last_search_results = []
 
-    def process_command(self, query: str) -> Tuple[bool, str, bool]:
+    def process_command(self, query: str, on_delta=None) -> Tuple[bool, str, bool]:
         """
         Processes a user query.
         Returns: (success: bool, response_message: str, should_exit: bool)
@@ -82,6 +85,11 @@ class IntentRouter:
 
         if any(w in lower for w in ["english mein baat karo", "speak in english", "english language"]):
             resp = self.language.set_language("english")
+            return True, resp, False
+
+        if any(w in lower for w in ["marathi mein baat karo", "speak in marathi", "marathi language"]):
+            resp = self.language.set_language("marathi")
+            self.tts.voice_service.configure(language=config.LANG_MR) if hasattr(self.tts, "voice_service") else None
             return True, resp, False
 
         if any(w in lower for w in ["hinglish mein baat karo", "speak in hinglish", "hinglish language"]):
@@ -165,9 +173,14 @@ class IntentRouter:
             resp = f"Current CPU utilization is {metrics['cpu']}%, {config.USER_NAME}."
             return True, resp, False
 
-        if any(w in lower for w in ["system status", "laptop status", "telemetry"]):
+        if any(w in lower for w in ["system status", "laptop status", "telemetry", "system information", "system info", "happening on my laptop"]):
             metrics = SystemActions.get_system_metrics()
-            resp = f"CPU: {metrics['cpu']}%, RAM: {metrics['ram']}%, Battery: {metrics['battery']}%, Network: {metrics['network']}."
+            temp_part = f", CPU temperature {metrics['temperature']}°C" if metrics.get("temperature") is not None else ""
+            resp = (
+                f"Your system is running normally, {config.USER_NAME}. "
+                f"CPU usage is {metrics['cpu']}%, RAM is at {metrics['ram']}% ({metrics.get('ram_used_gb', 0)} of {metrics.get('ram_total_gb', 0)} GB)"
+                f"{temp_part}, battery is {metrics['battery']}%, and network is {metrics['network']}."
+            )
             return True, resp, False
 
         if any(w in lower for w in ["what time", "current time", "kitne baje hain", "kya time hua", "time batao"]):
@@ -340,12 +353,20 @@ class IntentRouter:
             resp = self.language.format_response("CREATE_NOTE", "", active_lang)
             return True, resp, False
 
-        remember_match = re.search(r"(?:remember that|yaad rakhna ki|yaad rakho)\s+(.+)", lower)
+        remember_match = re.search(r"(?:remember that|yaad rakhna ki|yaad rakho)\s+(.+)", cleaned, re.IGNORECASE)
         if remember_match:
             fact = remember_match.group(1).strip()
-            success = self.memory.set_preference("user_fact", fact, category="facts")
-            resp = f"I will remember that, {config.USER_NAME}." if success else "Security alert: Passwords or API keys cannot be stored."
-            return True, resp, False
+            if self.memory.contains_sensitive_data(fact):
+                return False, "Security alert: Passwords, tokens, or API keys cannot be stored in memory.", False
+            if self.memory.needs_confirmation_to_save(fact):
+                if not SafetyGuard.request_confirmation(f"save personal detail '{fact}' to persistent memory", tts_engine=self.tts):
+                    return False, f"Understood, {config.USER_NAME}. I won't store that detail.", False
+            cat = "preference" if any(w in fact.lower() for w in ["prefer", "like", "favorite", "theme", "voice", "language"]) else "context"
+            ok, msg, _ = self.memory.save_memory(fact, category=cat, importance=3, source="user")
+            if cat == "preference":
+                self.memory.set_preference(f"pref_{abs(hash(fact.lower())) % 10000}", fact, category="preference")
+            resp = f"Certainly, {config.USER_NAME}. I'll remember that." if ok else msg
+            return ok, resp, False
 
         if any(w in lower for w in ["forget that", "clear memory", "clear my memory"]):
             self.memory.clear_all_memory()
@@ -413,8 +434,10 @@ class IntentRouter:
             # Special aliases
             if "whatsapp" in target_clean or "whats app" in target_clean:
                 open_target = "whatsapp"
+            elif "browser" in target_clean:
+                open_target = "browser"
             else:
-                for filler in ["my", "the", "mera", "meri", "apna", "apni", "website", "site", "browser", "app", "application", "for me", "i want"]:
+                for filler in ["my", "the", "mera", "meri", "apna", "apni", "website", "site", "app", "application", "for me", "i want"]:
                     target_clean = re.sub(rf'\b{filler}\b', '', target_clean, flags=re.IGNORECASE).strip()
                 open_target = target_clean.strip()
 
@@ -461,6 +484,6 @@ class IntentRouter:
         # 17. Fallback to AI Brain (Knowledge & Dialogue)
         # ----------------------------------------------------
         recent_history = self.memory.get_recent_conversations(limit=4)
-        ai_response = self.brain.ask(cleaned, conversation_history=recent_history)
+        ai_response = self.brain.ask(cleaned, conversation_history=recent_history, on_delta=on_delta)
         self.memory.log_action(cleaned, "AI_CONVERSATION", "SUCCESS", ai_response)
         return True, ai_response, False

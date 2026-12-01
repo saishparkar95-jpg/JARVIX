@@ -34,15 +34,25 @@ class SafetyGuard:
     def request_confirmation(action_description: str, tts_engine=None) -> bool:
         """
         Prompts the user for explicit confirmation before executing sensitive actions.
-        Can ask via voice/terminal/dialog.
+        Uses registered GUI confirmation dialog when running in desktop HUD mode,
+        or terminal prompt in CLI mode.
         """
         if not config.REQUIRE_CONFIRMATION:
             return True
 
-        prompt_msg = f"Security check: Are you sure you want to proceed with: '{action_description}'? (yes/no)"
-        if tts_engine:
-            tts_engine.speak(f"Please confirm: Do you want me to {action_description}?")
+        from jarvis.core.permission_manager import PermissionManager
 
+        if tts_engine:
+            try:
+                tts_engine.speak(f"Please confirm: Do you want me to {action_description}?")
+            except Exception:
+                pass
+
+        gui_result = PermissionManager.request_user_confirmation(action_description)
+        if gui_result is not None:
+            return bool(gui_result)
+
+        prompt_msg = f"Security check: Are you sure you want to proceed with: '{action_description}'? (yes/no)"
         print(f"\n\033[93m[SECURITY CONFIRMATION]\033[0m: {prompt_msg}")
         try:
             response = input("\033[93m[Confirm (yes/no)]\033[0m: ").strip().lower()

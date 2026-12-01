@@ -6,9 +6,11 @@ Application launcher with strict application allowlist and confirmation for unkn
 import os
 import subprocess
 import shutil
+import webbrowser
 from typing import Tuple, Optional
 import config
 from jarvis.actions.safety import SafetyGuard
+from jarvis.core.permission_manager import PermissionManager, PERMISSION_DESKTOP
 
 
 # Extended registry of safe and common Windows applications
@@ -80,7 +82,12 @@ APPLICATION_ALLOWLIST = {
     "whats app": ["whatsapp.exe", os.path.expandvars(r"%LOCALAPPDATA%\WhatsApp\WhatsApp.exe"), os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\WindowsApps\WhatsApp.exe")],
     "task manager": ["taskmgr.exe"],
     "settings": ["ms-settings:"],
-    "control panel": ["control.exe"]
+    "control panel": ["control.exe"],
+    "music": ["mswindowsmusic:", os.path.expandvars(r"%APPDATA%\Spotify\Spotify.exe"), "wmplayer.exe"],
+    "media player": ["mswindowsmusic:", "wmplayer.exe"],
+    "browser": ["__DEFAULT_BROWSER__"],
+    "default browser": ["__DEFAULT_BROWSER__"],
+    "applications": ["shell:AppsFolder"],
 }
 
 
@@ -93,7 +100,18 @@ class AppActions:
         Attempts to launch the requested application, optionally passing a file/folder target.
         (e.g. open VS Code with project folder path).
         """
+        if not PermissionManager.is_allowed(PERMISSION_DESKTOP):
+            return False, "Desktop automation permission is currently revoked."
+
         app_key = app_name.lower().strip()
+
+        # Special handling for system default browser
+        if app_key in ("browser", "default browser", "web browser"):
+            try:
+                webbrowser.open("https://www.google.com")
+                return True, "Default Browser"
+            except Exception as e:
+                return False, f"Could not open default browser: {e}"
 
         # 1. Check direct Allowlist candidates
         is_known = app_key in APPLICATION_ALLOWLIST

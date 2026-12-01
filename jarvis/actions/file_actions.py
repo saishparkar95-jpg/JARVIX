@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import List, Dict, Tuple, Optional, Any
 import config
 from jarvis.core.security_manager import SecurityManager, PermissionLevel, ALLOWED_USER_DIRS
+from jarvis.core.permission_manager import PermissionManager, PERMISSION_FILES
 
 
 class FileActions:
@@ -38,6 +39,8 @@ class FileActions:
         Fast multi-threaded/walk search across allowed user directories.
         Supports filename substring matching and extension filtering (e.g. 'pdf', 'py', 'docx').
         """
+        if not PermissionManager.is_allowed(PERMISSION_FILES):
+            return []
         if not query and not extension:
             return []
 
@@ -127,6 +130,8 @@ class FileActions:
     @staticmethod
     def open_path(file_or_folder_path: str) -> Tuple[bool, str]:
         """Opens a file or directory in its default Windows associated application or File Explorer."""
+        if not PermissionManager.is_allowed(PERMISSION_FILES):
+            return False, "File access permission is currently revoked."
         try:
             target = SecurityManager.normalize_path(file_or_folder_path)
             if not target.exists():
@@ -144,6 +149,8 @@ class FileActions:
     @staticmethod
     def create_folder(folder_name: str, parent_location: str = "Desktop") -> Tuple[bool, str]:
         """Creates a new folder in a safe user location."""
+        if not PermissionManager.is_allowed(PERMISSION_FILES):
+            return False, "File access permission is currently revoked."
         try:
             base_dir = Path.home() / parent_location if parent_location in ["Desktop", "Documents", "Downloads"] else config.BASE_DIR
             target_path = base_dir / folder_name
@@ -283,6 +290,8 @@ class FileActions:
         Safely deletes a file or directory by moving it to the Windows Recycle Bin.
         MANDATORY: Requires explicit user confirmation (Level 2).
         """
+        if not PermissionManager.is_allowed(PERMISSION_FILES):
+            return False, "File access permission is currently revoked."
         if not confirmed:
             return False, "Deletion requires explicit user confirmation."
 

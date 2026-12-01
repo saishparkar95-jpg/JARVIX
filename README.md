@@ -1,36 +1,29 @@
-# 🤖 JARVIS AI - Futuristic Windows Desktop Assistant
+# 🤖 JARVIS AI — Futuristic Windows Desktop Assistant
 
-[![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.9%2B-blue.svg)](https://www.python.org/)
 [![GUI](https://img.shields.io/badge/GUI-PySide6%20Qt-00f0ff.svg)](https://doc.qt.io/qtforpython-6/)
+[![AI](https://img.shields.io/badge/AI-xAI%20Grok%20Responses%20API-00e5ff.svg)](https://docs.x.ai/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078d7.svg)](https://www.microsoft.com/windows)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-An intelligent, voice-first personal AI assistant for Windows built in Python with **PySide6 (Qt)**, continuous hands-free speech recognition (Google Assistant style), multi-language support (**English, Hindi, Hinglish**), laptop hardware automation, local SQLite memory, and strict security sandboxing.
+An intelligent, voice-and-text personal AI desktop assistant for Windows built with **PySide6 (Qt)**, powered by the **xAI Grok Responses API** (`POST /v1/responses`), **xAI Voice APIs** (`wss://api.x.ai/v1/realtime`, `wss://api.x.ai/v1/stt`, `POST /v1/tts`), persistent SQLite memory with schema migrations, Windows Credential Manager secret storage, and a futuristic obsidian-and-cyan HUD.
 
 ---
 
 ## 🌟 Key Features
 
-- 🎙️ **Hands-Free Ambient Wake Word**: Listens continuously for `"Hey Jarvis"`, `"Jarvis"`, or `"Oye Jarvis"` with audio chime feedback.
-- 🎨 **Futuristic Holographic Dashboard**: Real-time pulsing animated AI core, live telemetry (CPU %, RAM %, Battery %, Network status), and scrollable conversation bubbles.
-- 🌐 **Multi-Language Intelligence**: Automatic detection and voice switching for **English**, **Hindi (`hi-IN`)**, and **Hinglish**.
-- 💻 **Laptop OS & Hardware Controls**:
-  - Volume control (e.g., *"Volume 50 percent karo"*, *"Volume badhao"*, *"Mute"*)
-  - Media playback (*Play*, *Pause*, *Next track*)
-  - Screen locking (*"Lock computer"*)
-  - Application launcher & safe process termination (*"Chrome kholo"*, *"Notepad band karo"*)
-  - Safe file and folder creation / search
-- 🛡️ **Security Sandboxing**:
-  - Application allowlist protection
-  - Path traversal protection (protects `C:\Windows`, `C:\System32`, `C:\Program Files`)
-  - Blocks dangerous system commands, partition formatting, and credential theft
-  - Requires explicit confirmation before sensitive operations
-- ⏰ **Local Reminders & Voice Notes**:
-  - Natural time parser (*"Remind me in 10 minutes to submit assignment"*)
-  - Scheduled background voice notifications
-  - Local SQLite notes storage
-- 🧠 **Controlled Long-Term Memory**: Remembers user preferences while strictly blocking passwords and secret tokens.
-- 🪟 **Always-On Background Mode**: Runs in Windows System Tray and starts automatically with Windows.
+- **Futuristic JARVIS HUD**: Frameless dark-obsidian HUD with corner-bracketed telemetry panels (`SYSTEM`, `NETWORK`, `ASSISTANT`, `QUICK ACCESS`), live `LOCAL TIME`, central circular holographic audio visualizer with wide vertical-bar waveform, and a toggleable transcript drawer & text command bar (`Ctrl+K`).
+- **xAI Grok Intelligence (`POST /v1/responses`)**: Uses `grok-4.7` (runtime-configurable in Settings) with SSE streaming, `previous_response_id` multi-turn conversation chaining, and selective relevant memory retrieval.
+- **Independent Voice Engine**:
+  - **Realtime Speech-to-Speech**: `wss://api.x.ai/v1/realtime?model=grok-voice-latest` with `server_vad` & barge-in interruption.
+  - **Streaming Speech-to-Text**: `wss://api.x.ai/v1/stt` (English, Hindi, Marathi, auto-detect) with local fallback.
+  - **Neural Text-to-Speech**: `POST /v1/tts` (soft female `eve` voice default, speed/volume/voice configurable) with `edge-tts` and Windows SAPI5 offline fallbacks.
+  - **Voice Controls**: Hands-free wake word (`"JARVIS"` / `"Hey JARVIS"`), Push-to-Talk, Mute/Unmute, Stop Audio, and Replay Last Response.
+- **Persistent SQLite Memory**: Versioned schema (`users`, `preferences`, `conversation_sessions`, `messages`, `memories`, `tasks`, `application_settings`, plus reminders & notes), search, duplicate prevention, sensitive-data blocking, and JSON export/import.
+- **Windows Integration & Security**:
+  - Safe allowlisted app/folder/website launching (`Quick Access` & voice/text commands) and `ctypes` Win32 window controls.
+  - Live CPU %, RAM %, CPU Temperature (when exposed by hardware sensors), Battery %, and Network Download/Upload Mbps throughput.
+  - **Windows Credential Manager** storage for `XAI_API_KEY`, secret-redacting rotating logs, 3-tier `SecurityManager`, and revocable resource permissions (`PermissionManager`).
 
 ---
 
@@ -38,105 +31,93 @@ An intelligent, voice-first personal AI assistant for Windows built in Python wi
 
 ```text
 JARVIS-AI/
-│
-├── main.py                   # Main application entry point (GUI / CLI)
-├── config.py                 # Configuration loader and constants
-├── requirements.txt          # Python dependencies
-├── .env.example              # Environment variables template
-├── .gitignore                # Protects secrets, DB, and builds
-├── README.md                 # Project documentation
-├── Run_JARVIS.vbs            # Silent background launcher
+├── main.py                        # Desktop GUI & CLI entry point
+├── config.py                      # Centralized Grok, Voice, HUD, and Security config
+├── requirements.txt               # Python dependencies
+├── .env.example                   # Development environment template (no secrets)
+├── .gitignore                     # Protects .env, DBs, logs, caches, builds
+├── Run_JARVIS.vbs                 # Silent Windows launcher
+├── JARVIS.spec                    # PyInstaller build specification
 │
 ├── jarvis/
-│   ├── assistant.py          # Central CLI orchestrator
+│   ├── assistant.py               # CLI orchestrator
+│   ├── services/
+│   │   ├── grok_service.py        # xAI Grok Responses API client (sync/async/SSE)
+│   │   ├── audio_service.py       # Single-stream mic capture, playback, waveform RMS
+│   │   └── voice_service.py       # xAI Realtime, STT, TTS & offline fallbacks
 │   ├── core/
-│   │   ├── brain.py          # AI reasoning engine (OpenAI + offline fallback)
-│   │   ├── context.py        # Context tracker for conversational follow-ups
-│   │   ├── intent_router.py  # Comprehensive natural language dispatcher
-│   │   ├── language.py       # English, Hindi, and Hinglish language engine
-│   │   ├── memory.py         # SQLite memory database
-│   │   ├── reminders.py      # Background reminder scheduler
-│   │   ├── stt.py            # Continuous streaming speech recognition
-│   │   ├── tts.py            # Offline Windows SAPI5 voice engine
-│   │   └── wake_word.py      # Wake word detector & activation chime
-│   │
+│   │   ├── brain.py               # AI reasoning router & deterministic math
+│   │   ├── credential_manager.py  # Windows Credential Manager (advapi32) wrapper
+│   │   ├── error_handler.py       # Secret-redacting logger, error mapper & backoff
+│   │   ├── permission_manager.py  # Resource permission registry & Qt confirm bridge
+│   │   ├── memory.py              # SQLite memory service + schema migrations
+│   │   ├── intent_router.py       # Natural language & desktop command router
+│   │   ├── planner.py             # Multi-step task planner
+│   │   ├── language.py            # English, Hindi, Marathi, Hinglish support
+│   │   ├── wake_word.py           # Local wake-word detector & chime
+│   │   ├── reminders.py           # Background reminder scheduler
+│   │   ├── security_manager.py    # 3-tier security & path traversal guard
+│   │   ├── context.py             # Conversational context tracker
+│   │   ├── stt.py                 # STT adapter backed by VoiceService
+│   │   └── tts.py                 # TTS adapter backed by VoiceService
 │   ├── actions/
-│   │   ├── safety.py         # Security manager and path guard
-│   │   ├── app_actions.py    # Windows app launcher with allowlist
-│   │   ├── computer_actions.py # Volume, media, screen lock, and files
-│   │   ├── system_actions.py # Telemetry metrics, time, date, screenshot
-│   │   └── web_actions.py    # Google search, YouTube, news, weather
-│   │
+│   │   ├── app_actions.py         # Allowlisted Windows app launcher
+│   │   ├── computer_actions.py    # Volume, media, process controls
+│   │   ├── file_actions.py        # Permission-checked file/folder operations
+│   │   ├── power_actions.py       # Lock, sleep, restart, shutdown (with confirm)
+│   │   ├── safety.py              # Command & path safety validator
+│   │   ├── system_actions.py      # Live CPU/RAM/Temp/Battery/Network telemetry
+│   │   ├── web_actions.py         # Browser, search, weather, news
+│   │   └── window_actions.py      # Win32 ctypes window management
 │   └── ui/
-│       ├── core_animation.py # Holographic animated glowing AI core widget
-│       ├── main_window.py    # Futuristic PySide6 dashboard window
-│       ├── system_tray.py    # Windows system tray integration
-│       └── worker.py         # Non-blocking background QThread workers
+│       ├── main_window.py         # Futuristic JARVIS HUD window
+│       ├── core_animation.py      # Circular holographic audio visualizer widget
+│       ├── settings_dialog.py     # 6-tab Settings, Memory, Security & Diagnostics UI
+│       ├── worker.py              # Non-blocking QThread voice & telemetry workers
+│       ├── system_tray.py         # Windows System Tray integration
+│       └── assistant_bar.py       # Legacy floating overlay widget
 │
 ├── scripts/
-│   ├── build_exe.py          # Standalone Windows .exe builder (PyInstaller)
-│   ├── create_shortcut.py    # 1-click Desktop shortcut creator
-│   └── setup_startup.py      # Registers JARVIS into Windows Startup
+│   ├── build_exe.py               # Standalone .exe builder
+│   ├── create_shortcut.py         # Desktop shortcut creator
+│   └── setup_startup.py           # Windows Startup registration helper
 │
 └── tests/
-    └── test_jarvis.py        # Automated test suite
+    ├── test_jarvis.py             # Core integration & safety tests
+    ├── test_jarvis_v2.py          # Grok, Voice, Memory v2, Security & HUD tests
+    └── test_wake_word_system.py   # Wake word & 10-state lifecycle tests
 ```
 
 ---
 
 ## 🚀 Getting Started
 
-### 1. Clone the Repository
-```bash
-git clone https://github.com/saishparkar95-jpg/JARVIX.git
-cd JARVIX
-```
-
-### 2. Create and Activate Virtual Environment
+### 1. Create and Activate Virtual Environment
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-### 3. Install Dependencies
+### 2. Install Dependencies
 ```powershell
 pip install -r requirements.txt
 ```
 
-### 4. Configuration (Optional)
-Copy `.env.example` to `.env`:
+### 3. Configure API Credentials
+- **Recommended (Production)**: Launch JARVIS, click **Settings (⚙)** in the top-right header → **Security & Keys**, and save your `XAI_API_KEY` in **Windows Credential Manager**.
+- **Development Fallback**: Copy `.env.example` to `.env` and set `XAI_API_KEY=...` (`.env` is gitignored).
+
+### 4. Launch JARVIS
 ```powershell
-copy .env.example .env
+.\.venv\Scripts\python.exe main.py
 ```
-*(Optional: Add your `OPENAI_API_KEY` for open-domain cloud intelligence, or leave blank to use built-in offline smart responses).*
-
-### 5. Launch JARVIS
-```powershell
-python main.py
-```
-
----
-
-## 🗣️ Example Voice Commands
-
-| Intent | Hindi / Hinglish | English |
-| :--- | :--- | :--- |
-| **Wake Word** | *"Hey Jarvis"* | *"Hey Jarvis"* |
-| **Open App** | *"Chrome kholo"* \| *"Notepad open karo"* | *"Open Chrome"* \| *"Open Notepad"* |
-| **Close App** | *"Chrome band karo"* | *"Close Chrome"* |
-| **Battery** | *"Battery kitni hai?"* | *"What's my battery percentage?"* |
-| **Volume** | *"Volume 50 percent karo"* \| *"Volume badhao"* | *"Set volume to 50%"* \| *"Increase volume"* |
-| **Web Search** | *"YouTube par Python tutorial search karo"* | *"Search Google for quantum computing"* |
-| **Reminders** | *"Mujhe 8 baje medicine yaad dilana"* | *"Remind me in 10 minutes to submit assignment"* |
-| **Lock** | *"Laptop lock karo"* | *"Lock computer"* |
-| **Language Switch** | *"Jarvis Hindi mein baat karo"* | *"Jarvis speak in English"* |
-| **Emergency Stop** | *"Ruko"* \| *"Cancel"* (or press <kbd>Esc</kbd>) | *"JARVIS stop"* (or press <kbd>Esc</kbd>) |
+Or double-click `Run_JARVIS.vbs` to launch without a console window.
 
 ---
 
 ## 🧪 Running Tests
 ```powershell
-python tests/test_jarvis.py
+.\.venv\Scripts\python.exe -m pytest tests/ -v
 ```
 
 ---

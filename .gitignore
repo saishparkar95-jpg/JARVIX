@@ -15,6 +15,7 @@ dist/
 
 # Python Cache
 __pycache__/
+.pytest_cache/
 *.py[cod]
 *$py.class
 *.pyc
@@ -24,6 +25,8 @@ __pycache__/
 *.sqlite3
 *.log
 jarvis_memory.db
+logs/
+jarvis/logs/
 
 # User Generated Data
 Screenshots/

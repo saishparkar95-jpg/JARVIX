@@ -8,6 +8,7 @@ if sys.platform == "win32":
     dll_candidates = [
         str(Path(__file__).resolve().parent),
         str(Path(sys.executable).resolve().parent),
+        str(Path(__file__).resolve().parent / ".venv" / "Lib" / "site-packages" / "pywin32_system32"),
         r"C:\Users\DELL\anaconda3",
         r"C:\Users\DELL\anaconda3\Library\bin",
         r"C:\Users\DELL\anaconda3\DLLs",
@@ -41,6 +42,14 @@ def run_gui(start_minimized: bool = False):
     window = MainWindow(start_minimized=start_minimized)
     if not start_minimized:
         window.show()
+        if sys.platform == "win32":
+            try:
+                import ctypes
+                ctypes.windll.user32.ShowWindow(int(window.winId()), 1)  # SW_SHOWNORMAL overrides SW_HIDE
+            except Exception:
+                pass
+        window.raise_()
+        window.activateWindow()
 
     sys.exit(app.exec())
 

@@ -34,7 +34,7 @@ class JarvisAssistant:
         self.tts = TTSEngine()
         self.stt = STTEngine()
         self.wake_detector = WakeWordDetector()
-        self.brain = AIBrain()
+        self.brain = AIBrain(memory_manager=self.memory)
         self.language = LanguageManager(self.memory)
         self.router = IntentRouter(self.memory, self.brain, self.tts)
 

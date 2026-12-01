@@ -42,6 +42,10 @@ class LanguageManager:
             self.current_language = config.LANG_EN
             self.memory.set_preference("language", config.LANG_EN, category="language")
             return "Language switched to English, Sir."
+        elif clean_code in ["marathi", "mr", config.LANG_MR]:
+            self.current_language = config.LANG_MR
+            self.memory.set_preference("language", config.LANG_MR, category="language")
+            return "आतापासून मी मराठीत बोलेन, सर."
         elif clean_code in ["hinglish", config.LANG_HINGLISH]:
             self.current_language = config.LANG_HINGLISH
             self.memory.set_preference("language", config.LANG_HINGLISH, category="language")
